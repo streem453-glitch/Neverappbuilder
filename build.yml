@@ -1,0 +1,60 @@
+name: Build APK
+run-name: Build ${{ inputs.tag }}
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: 📥 Скачиваю архив
+        run: gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D in
+
+      - name: 📂 Распаковываю
+        run: |
+          mkdir src
+          f=$(ls in/* | head -1)
+          sudo apt-get install -y -qq p7zip-full p7zip-rar >/dev/null 2>&1 || true
+          case "$f" in
+            *.tar|*.tar.gz|*.tgz) tar -xf "$f" -C src ;;
+            *) 7z x -y -osrc "$f" >/dev/null || { sudo apt-get install -y -qq unrar >/dev/null 2>&1; unrar x -y "$f" src/; } ;;
+          esac
+
+      - name: 🔍 Ищу проект
+        run: |
+          m=$(find src \( -name gradlew -o -name settings.gradle -o -name settings.gradle.kts \) -not -path '*/node_modules/*' | awk '{print length, $0}' | sort -n | head -1 | cut -d' ' -f2-)
+          [ -z "$m" ] && { echo "Gradle-проект не найден"; exit 1; }
+          echo "ROOT=$(dirname "$m")" >> "$GITHUB_ENV"
+
+      - name: ⚙️ Настраиваю Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: 🔨 Собираю APK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          cd "$ROOT"
+          if [ -f gradlew ]; then chmod +x gradlew; ./gradlew assembleDebug --no-daemon --console=plain
+          else gradle assembleDebug --no-daemon --console=plain; fi
+
+      - name: 📤 Упаковываю результат
+        run: |
+          mkdir out
+          find "$ROOT" -path '*build/outputs/apk/*' -name '*.apk' -exec cp {} out/ \;
+          [ -n "$(ls out)" ] || { echo "APK не найден"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: out/*.apk
