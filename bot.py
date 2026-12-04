@@ -7,7 +7,7 @@ from aiogram.filters import CommandStart
 from aiogram.types import (BufferedInputFile, CallbackQuery,
                            InlineKeyboardButton, InlineKeyboardMarkup, Message)
 
-BOT_TOKEN = os.environ["BOT_TOKEN"]
+BOT_TOKEN = os.environ["8888761395:AAGzYb03dMoJz2yO158IwKnlAUYAwS4kxQc"]
 GH_TOKEN = os.environ["GH_TOKEN"]          # fine-grained PAT на репозиторий-сборщик
 GH_REPO = os.environ["GH_REPO"]            # "username/apk-builder"
 GH_BRANCH = os.getenv("GH_BRANCH", "main")
